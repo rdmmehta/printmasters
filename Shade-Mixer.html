@@ -1,0 +1,332 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}</style></head><body><title>Printmasters Shade Mixer</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: shade on top, then picker + codes beside the mixing column. Neutral greys so the UI never tints the shade. */
+:root{
+  --bg:#e6e6e6; --panel:#f7f7f7; --fg:#181818; --muted:#5c5c5c; --line:#c4c4c4; --bad:#b3261e;
+  --sans:"IBM Plex Sans",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1d1d1d;--panel:#292929;--fg:#ededed;--muted:#a6a6a6;--line:#474747;--bad:#ff8a80;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#1d1d1d;--panel:#292929;--fg:#ededed;--muted:#a6a6a6;--line:#474747;--bad:#ff8a80;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.5 var(--sans)}
+.wrap{max-width:1080px;margin:0 auto;padding-block:20px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:16px}
+h1{font-size:22px;margin:0;font-weight:600}
+h2{font-size:15px;margin:0 0 12px;font-weight:600}
+p{margin:0}
+.muted{color:var(--muted);font-size:13px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:16px;min-width:0}
+.shades{display:grid;grid-template-columns:1fr 1fr 1fr;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--panel)}
+.shade{min-width:0}
+.chip{height:150px}
+.shade div:last-child{padding:8px 10px;font-size:13px}
+.shade b{display:block;font-weight:600}
+.shade span{font-family:var(--mono);color:var(--muted);font-size:12px}
+.cols{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:16px;align-items:start}
+.stack{display:grid;gap:16px;min-width:0}
+#sv{position:relative;height:210px;border-radius:4px;cursor:crosshair;touch-action:none}
+#dot{position:absolute;width:20px;height:20px;margin:-10px;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 1px #000;pointer-events:none}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:14px;border-radius:7px;margin:18px 0;background:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;border-radius:50%;background:transparent;border:4px solid #fff;box-shadow:0 0 0 1px #000,inset 0 0 0 1px #000;cursor:pointer}
+input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:transparent;border:4px solid #fff;box-shadow:0 0 0 1px #000;cursor:pointer}
+.codes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.code{min-width:0}
+.code.full{grid-column:1/-1}
+label.k{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:3px}
+.row{display:flex;gap:6px}
+input[type=text],input[type=number],select{width:100%;min-width:0;font:16px var(--mono);color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:8px}
+input[aria-invalid="true"]{border-color:var(--bad);outline:1px solid var(--bad)}
+button{font:500 13px var(--sans);color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:8px 12px;cursor:pointer}
+button:hover{border-color:var(--fg)}
+:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+#err{color:var(--bad);font-size:13px;margin-top:8px;min-height:1.5em}
+.settings{display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px;margin-bottom:14px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{font-size:12px;color:var(--muted);text-align:left;font-weight:500;padding:6px 4px;border-bottom:1px solid var(--line)}
+td{padding:9px 4px;border-bottom:1px solid var(--line)}
+.n{text-align:right;font-family:var(--mono);white-space:nowrap}
+.sw{display:inline-block;width:16px;height:16px;border-radius:3px;border:1px solid var(--line);vertical-align:-3px;margin-right:8px}
+tfoot td{font-weight:600;border-bottom:0}
+#match{margin:12px 0;padding:10px 12px;border:1px solid var(--line);border-radius:4px;font-size:13px}
+#match.far{border-color:var(--bad);color:var(--bad)}
+.actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.inks{display:grid;gap:8px}
+.ink{display:grid;grid-template-columns:22px minmax(0,1fr) 46px 74px;gap:8px;align-items:center}
+.ink input[type=checkbox]{width:18px;height:18px;accent-color:var(--fg)}
+.ink input[type=color]{width:46px;height:34px;padding:2px;border:1px solid var(--line);border-radius:4px;background:var(--bg)}
+.ink input[type=number]{padding:5px;font-size:14px}
+.ink.head{font-size:12px;color:var(--muted)}
+summary{cursor:pointer;font-weight:600}
+details[open] summary{margin-bottom:10px}
+ol{margin:0;padding-left:20px;display:grid;gap:4px}
+@media (max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}.chip{height:120px}.settings{grid-template-columns:1fr 1fr}.settings div:first-child{grid-column:1/-1}}
+</style>
+
+<main class="wrap">
+  <header>
+    <h1>Printmasters Shade Mixer</h1>
+    <p class="muted">Pick or type a shade, then get a starting ink recipe for pharma foil.</p>
+  </header>
+
+  <section class="shades" aria-label="Colour preview">
+    <div class="shade"><div class="chip" id="cTarget"></div><div><b>Target shade</b><span id="tTarget"></span></div></div>
+    <div class="shade"><div class="chip" id="cMix"></div><div><b>Estimated mix</b><span id="tMix"></span></div></div>
+    <div class="shade"><div class="chip" id="cFoil"></div><div><b>On silver foil</b><span id="tFoil">simulation</span></div></div>
+  </section>
+
+  <div class="cols">
+    <div class="stack">
+      <section class="panel">
+        <h2>Colour picker</h2>
+        <div id="sv" tabindex="0" role="application" aria-label="Saturation and brightness. Use arrow keys."><div id="dot"></div></div>
+        <input type="range" id="hue" min="0" max="360" step="1" aria-label="Hue">
+        <div class="codes">
+          <div class="code full"><label class="k" for="hex">HEX</label><div class="row"><input type="text" id="hex" spellcheck="false" autocapitalize="off"><button type="button" id="copyHex">Copy</button></div></div>
+          <div class="code"><label class="k" for="rgb">RGB</label><input type="text" id="rgb"></div>
+          <div class="code"><label class="k" for="cmyk">CMYK %</label><input type="text" id="cmyk"></div>
+          <div class="code"><label class="k" for="hsv">HSV</label><input type="text" id="hsv"></div>
+          <div class="code"><label class="k" for="hsl">HSL</label><input type="text" id="hsl"></div>
+        </div>
+        <div id="err" role="status"></div>
+      </section>
+    </div>
+
+    <div class="stack">
+      <section class="panel">
+        <h2>Mixing recipe</h2>
+        <div class="settings">
+          <div><label class="k" for="mode">Print type</label><select id="mode"><option value="clear">Transparent (medium)</option><option value="opaque">Opaque (white)</option></select></div>
+          <div><label class="k" for="batch">Batch (mL)</label><input type="number" id="batch" min="10" step="10" value="1000"></div>
+          <div><label class="k" for="solv">Ethyl acetate %</label><input type="number" id="solv" min="0" max="80" step="1" value="30"></div>
+        </div>
+        <div class="scroll"><table>
+          <thead><tr><th>Component</th><th class="n">% of batch</th><th class="n">mL</th></tr></thead>
+          <tbody id="recipe"></tbody>
+          <tfoot><tr><td>Total</td><td class="n">100.0%</td><td class="n" id="total"></td></tr></tfoot>
+        </table></div>
+        <div id="match" role="status"></div>
+        <div class="actions"><button type="button" id="copy">Copy recipe</button><button type="button" id="trial">100 mL trial</button><button type="button" id="full">1 L batch</button><span class="muted" id="copied" role="status"></span></div>
+        <p class="muted">This is a calculated starting point, not a lab match. Make a 100 mL trial, take a drawdown on your own foil, compare and correct before mixing 1 L. Adjust ethyl acetate to your usual viscosity.</p>
+      </section>
+
+      <details class="panel" id="inkBox">
+        <summary>My base inks (tick, recolour, set strength)</summary>
+        <p class="muted" style="margin-bottom:10px">The default colours are assumed values. For closer recipes, print each of your inks at full strength and enter its colour here. Raise strength above 100 if your ink prints stronger, lower it if weaker. Untick inks you don't stock.</p>
+        <div class="inks" id="inks"></div>
+        <div class="actions" style="margin:12px 0 0"><button type="button" id="cmykOnly">Only CMYK</button><button type="button" id="reset">Reset inks</button></div>
+      </details>
+
+      <details class="panel">
+        <summary>How to correct a trial</summary>
+        <ol>
+          <li>Too dark: add medium (transparent) or white (opaque) in small, measured steps.</li>
+          <li>Too light: add the listed inks in the same ratio as the recipe.</li>
+          <li>Wrong tone: add one ink at a time, about 0.5% of the batch, and note it.</li>
+          <li>Judge only the dried drawdown, under the same light each time.</li>
+        </ol>
+      </details>
+    </div>
+  </div>
+</main>
+
+<script>
+(function(){
+"use strict";
+const $=id=>document.getElementById(id);
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+
+/* ---------- colour conversions (rgb 0-255, h in degrees, others 0-1) ---------- */
+function hsv2rgb(h,s,v){const f=n=>{const k=(n+h/60)%6;return 255*(v-v*s*clamp(Math.min(k,4-k),0,1));};return [f(5),f(3),f(1)];}
+function rgb2hsv(r,g,b){r/=255;g/=255;b/=255;const mx=Math.max(r,g,b),d=mx-Math.min(r,g,b);let h=0;
+  if(d){h=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4;h=(h*60+360)%360;}return [h,mx?d/mx:0,mx];}
+function rgb2cmyk(r,g,b){r/=255;g/=255;b/=255;const k=1-Math.max(r,g,b);if(k>=1-1e-9)return [0,0,0,1];return [(1-r-k)/(1-k),(1-g-k)/(1-k),(1-b-k)/(1-k),k];}
+const cmyk2rgb=(c,m,y,k)=>[255*(1-c)*(1-k),255*(1-m)*(1-k),255*(1-y)*(1-k)];
+function hsv2hsl(s,v){const l=v*(1-s/2),d=Math.min(l,1-l);return [d?(v-l)/d:0,l];}
+function hsl2hsv(s,l){const v=l+s*Math.min(l,1-l);return [v?2*(1-l/v):0,v];}
+const toHex=rgb=>"#"+rgb.map(x=>Math.round(clamp(x,0,255)).toString(16).padStart(2,"0")).join("").toUpperCase();
+const hex2rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const lin=c=>{c/=255;return c<=.04045?c/12.92:Math.pow((c+.055)/1.055,2.4);};
+const unlin=l=>255*(l<=.0031308?12.92*l:1.055*Math.pow(l,1/2.4)-.055);
+function lab(l){const f=t=>t>.008856?Math.cbrt(t):7.787*t+16/116;
+  const x=f((.4124*l[0]+.3576*l[1]+.1805*l[2])/.95047),y=f(.2126*l[0]+.7152*l[1]+.0722*l[2]),z=f((.0193*l[0]+.1192*l[1]+.9505*l[2])/1.08883);
+  return [116*y-16,500*(x-y),200*(y-z)];}
+
+/* ---------- inks and mixing model ---------- */
+const DEF=[["Yellow","#FFE500"],["Orange","#F5690F"],["Warm red","#E0182D"],["Magenta","#D9027D"],["Violet","#51248F"],["Cyan / process blue","#0091D5"],["Reflex blue","#17288C"],["Green","#008C58"],["Black","#1A1A1A"],["White","#F4F4F1"]];
+const fresh=()=>DEF.map(d=>({name:d[0],hex:d[1],str:100,on:true}));
+let inks=fresh();
+const WHITE=9;
+const refl=hex=>hex2rgb(hex).map(c=>clamp(lin(c),.004,.985));
+
+/* Transparent: absorbance adds up (Beer-Lambert), medium absorbs nothing.
+   Opaque: weighted average of log reflectance, coloured inks tinting 8x as strongly as white. */
+function prepare(ink,mode){
+  const R=refl(ink.hex),s=ink.str/100;
+  if(mode==="clear")return R.map(r=>-Math.log(r)*s);
+  return {T:(ink===inks[WHITE]?1:8)*s,L:R.map(r=>Math.log(r))};
+}
+function predict(set,c,mode){
+  if(mode==="clear")return [0,1,2].map(j=>Math.exp(-set.reduce((a,p,i)=>a+c[i]*p[j],0)));
+  /* last entry in set is white and takes the remainder */
+  const w=Math.max(0,1-c.reduce((a,b)=>a+b,0)),all=c.concat(w);
+  let T=1e-9;all.forEach((x,i)=>T+=x*set[i].T);
+  return [0,1,2].map(j=>Math.exp(all.reduce((a,x,i)=>a+x*set[i].T*set[i].L[j],0)/T));
+}
+function project(c){c=c.map(x=>Math.max(0,x));const t=c.reduce((a,b)=>a+b,0);return t>1?c.map(x=>x/t):c;}
+function solveLinear(A,b){const n=b.length;for(let i=0;i<n;i++){for(let r=i+1;r<n;r++){const f=A[r][i]/A[i][i];for(let k=i;k<n;k++)A[r][k]-=f*A[i][k];b[r]-=f*b[i];}}
+  const x=Array(n).fill(0);for(let i=n-1;i>=0;i--){let s=b[i];for(let k=i+1;k<n;k++)s-=A[i][k]*x[k];x[i]=s/A[i][i];}return x;}
+/* Levenberg-Marquardt fit of ink fractions to the target in Lab space */
+function fit(set,n,target,mode,start){
+  const res=c=>{const p=lab(predict(set,c,mode));return [p[0]-target[0],p[1]-target[1],p[2]-target[2]];};
+  const err=r=>Math.hypot(r[0],r[1],r[2]);
+  let c=project(Array(n).fill(start)),r=res(c),e=err(r),mu=.01;
+  for(let it=0;it<40&&e>.15;it++){
+    const J=c.map((x,i)=>{const h=x>.5?-1e-5:1e-5,d=c.slice();d[i]+=h;return res(d).map((v,j)=>(v-r[j])/h);});
+    const A=J.map((a,i)=>J.map((b,k)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2]+(i===k?mu*(a[0]*a[0]+a[1]*a[1]+a[2]*a[2]+1):0)));
+    const g=J.map(a=>-(a[0]*r[0]+a[1]*r[1]+a[2]*r[2]));
+    const step=solveLinear(A,g),next=project(c.map((x,i)=>x+step[i])),nr=res(next),ne=err(nr);
+    if(ne<e){c=next;r=nr;e=ne;mu=Math.max(mu/4,1e-6);}else{mu*=6;if(mu>1e6)break;}
+  }
+  return {c,e};
+}
+function subsets(a,max){const out=[[]];a.forEach(x=>out.slice().forEach(s=>{if(s.length<max)out.push(s.concat(x));}));return out;}
+function recipe(rgb,mode){
+  const target=lab(rgb.map(lin));
+  if(mode==="opaque"&&!inks[WHITE].on)return null;
+  const avail=inks.map((k,i)=>i).filter(i=>i!==WHITE&&inks[i].on);
+  let best=null;
+  for(const ids of subsets(avail,3)){
+    const set=ids.map(i=>prepare(inks[i],mode));
+    if(mode==="opaque")set.push(prepare(inks[WHITE],mode));
+    for(const start of ids.length?[.05,.3]:[0]){
+      const f=ids.length?fit(set,ids.length,target,mode,start):{c:[],e:Math.hypot(...lab(predict(set,[],mode)).map((v,j)=>v-target[j]))};
+      const score=f.e+.5*f.c.filter(x=>x>.0005).length;   /* prefer fewer inks when equally close */
+      if(!best||score<best.score)best={score,e:f.e,ids,c:f.c,set};
+    }
+  }
+  const parts=best.ids.map((id,i)=>({id,f:best.c[i]})).filter(p=>p.f>.0005).sort((a,b)=>b.f-a.f);
+  const rest=Math.max(0,1-best.c.reduce((a,b)=>a+b,0));
+  return {parts,rest,mix:predict(best.set,best.c,mode),dE:best.e};
+}
+
+/* ---------- state and rendering ---------- */
+let hsv=[300,1,128/255],rgb=[128,0,128],last=null,pending=false;
+function setRGB(v){rgb=v;const n=rgb2hsv(...v);if(n[1]<1e-6)n[0]=hsv[0];if(n[2]<1e-6)n[1]=hsv[1];hsv=n;}
+function setHSV(h,s,v){hsv=[h,s,v];rgb=hsv2rgb(h,s,v);}
+const pc=x=>Math.round(x*100);
+function showCodes(skip){
+  const [h,s,v]=hsv,[sl,l]=hsv2hsl(s,v),H=Math.round(h)%360;
+  const out={hex:toHex(rgb),rgb:rgb.map(x=>Math.round(x)).join(", "),cmyk:rgb2cmyk(...rgb).map(pc).join(", "),hsv:[H,pc(s),pc(v)].join(", "),hsl:[H,pc(sl),pc(l)].join(", ")};
+  for(const id in out)if(id!==skip){$(id).value=out[id];$(id).removeAttribute("aria-invalid");}
+  $("err").textContent="";
+}
+function showPicker(){
+  $("sv").style.background="linear-gradient(transparent,#000),linear-gradient(90deg,#fff,transparent),hsl("+hsv[0]+",100%,50%)";
+  $("dot").style.left=hsv[1]*100+"%";$("dot").style.top=(1-hsv[2])*100+"%";
+  $("hue").value=Math.round(hsv[0]);
+  $("cTarget").style.background=$("tTarget").textContent=toHex(rgb);
+}
+function num(id,def,a,b){const v=parseFloat($(id).value);return isFinite(v)?clamp(v,a,b):def;}
+function showRecipe(){
+  const mode=$("mode").value,batch=num("batch",1000,1,100000),solv=num("solv",30,0,80);
+  const r=recipe(rgb.map(x=>Math.round(x)),mode),body=$("recipe"),m=$("match");
+  body.textContent="";
+  if(!r){m.className="far";m.textContent="Tick White in My base inks to calculate an opaque recipe.";last=null;$("total").textContent="";$("cMix").style.background=$("cFoil").style.background="transparent";$("tMix").textContent="";return;}
+  const share=(100-solv)/100;
+  const rows=r.parts.map(p=>({name:inks[p.id].name+" ink",col:inks[p.id].hex,f:p.f*share}));
+  if(mode==="opaque"){if(r.rest>.0005)rows.push({name:"White ink",col:inks[WHITE].hex,f:r.rest*share});}
+  else if(r.rest>.0005)rows.push({name:"Medium (clear)",col:"transparent",f:r.rest*share});
+  if(solv>0)rows.push({name:"Ethyl acetate",col:"transparent",f:solv/100});
+  /* round to 0.1% so the column always totals exactly 100.0 */
+  const raw=rows.map(x=>x.f*1000),u=raw.map(Math.floor);
+  let left=1000-u.reduce((a,b)=>a+b,0);
+  raw.map((x,i)=>[x-u[i],i]).sort((a,b)=>b[0]-a[0]).forEach(p=>{if(left>0){u[p[1]]++;left--;}});
+  rows.forEach((x,i)=>{x.pct=(u[i]/10).toFixed(1);x.ml=(u[i]*batch/1000).toFixed(1);
+    if(!u[i])return;
+    const tr=body.insertRow(),a=tr.insertCell(),sw=document.createElement("span");
+    sw.className="sw";sw.style.background=x.col;a.append(sw,x.name);
+    [x.pct+"%",x.ml].forEach(t=>{const td=tr.insertCell();td.className="n";td.textContent=t;});});
+  $("total").textContent=batch.toFixed(1);
+  const mixHex=toHex(r.mix.map(unlin));
+  $("cMix").style.background=$("tMix").textContent=mixHex;
+  const sheen="linear-gradient(115deg,#9c9fa2 0%,#e9ebec 22%,#b4b7ba 41%,#f4f5f6 58%,#a6a9ac 78%,#d6d8da 100%)";
+  $("cFoil").style.background=mode==="clear"?"linear-gradient("+mixHex+","+mixHex+"),"+sheen:mixHex;
+  $("cFoil").style.backgroundBlendMode=mode==="clear"?"multiply":"normal";
+  $("tFoil").textContent=mode==="clear"?"simulation":"opaque, foil hidden";
+  const d=r.dE;m.className=d>8?"far":"";
+  m.textContent=d<=3?"Calculated match: close (colour difference ΔE "+d.toFixed(1)+").":d<=8?"Calculated match: fair (ΔE "+d.toFixed(1)+"). Expect to correct the tone.":"These inks can't reach this shade in this print type (ΔE "+d.toFixed(1)+"). Compare the two swatches, try the other print type or tick more inks.";
+  last={rows:rows.filter((x,i)=>u[i]),batch,mode,hex:toHex(rgb),d};
+}
+function update(skip){showCodes(skip);showPicker();if(!pending){pending=true;requestAnimationFrame(()=>setTimeout(()=>{pending=false;showRecipe();},0));}}
+
+/* ---------- code inputs ---------- */
+const FIELDS={
+  rgb:{max:[255,255,255],eg:"128, 0, 128",set:v=>setRGB(v)},
+  cmyk:{max:[100,100,100,100],eg:"0, 100, 0, 50",set:v=>setRGB(cmyk2rgb(...v.map(x=>x/100)))},
+  hsv:{max:[360,100,100],eg:"300, 100, 50",set:v=>setHSV(v[0],v[1]/100,v[2]/100)},
+  hsl:{max:[360,100,100],eg:"300, 100, 25",set:v=>{const [s,b]=hsl2hsv(v[1]/100,v[2]/100);setHSV(v[0],s,b);}}
+};
+function bad(el,msg){el.setAttribute("aria-invalid","true");$("err").textContent=msg;}
+function readHex(short){
+  const el=$("hex");let t=el.value.trim().replace(/^#/,"");
+  if(short&&/^[0-9a-f]{3}$/i.test(t))t=t.replace(/./g,"$&$&");
+  if(!/^[0-9a-f]{6}$/i.test(t))return bad(el,"HEX needs 6 characters (0-9, A-F), for example #800080.");
+  el.removeAttribute("aria-invalid");setRGB(hex2rgb("#"+t));update("hex");
+}
+$("hex").addEventListener("input",()=>readHex(false));
+$("hex").addEventListener("change",()=>{readHex(true);if(!$("hex").hasAttribute("aria-invalid"))showCodes();});
+for(const id in FIELDS){
+  const f=FIELDS[id],el=$(id);
+  el.addEventListener("input",()=>{
+    const v=(el.value.match(/-?\d*\.?\d+/g)||[]).map(Number);
+    if(v.length!==f.max.length||v.some((x,i)=>x<0||x>f.max[i]))return bad(el,id.toUpperCase()+" needs "+f.max.length+" numbers within range, for example "+f.eg+".");
+    el.removeAttribute("aria-invalid");f.set(v);update(id);
+  });
+  el.addEventListener("change",()=>{if(!el.hasAttribute("aria-invalid"))showCodes();});
+}
+
+/* ---------- picker ---------- */
+const sv=$("sv");
+function point(e){const b=sv.getBoundingClientRect();setHSV(hsv[0],clamp((e.clientX-b.left)/b.width,0,1),1-clamp((e.clientY-b.top)/b.height,0,1));update();}
+sv.addEventListener("pointerdown",e=>{sv.setPointerCapture(e.pointerId);point(e);});
+sv.addEventListener("pointermove",e=>{if(sv.hasPointerCapture(e.pointerId))point(e);});
+sv.addEventListener("keydown",e=>{const d={ArrowLeft:[-.01,0],ArrowRight:[.01,0],ArrowUp:[0,.01],ArrowDown:[0,-.01]}[e.key];if(!d)return;e.preventDefault();setHSV(hsv[0],clamp(hsv[1]+d[0],0,1),clamp(hsv[2]+d[1],0,1));update();});
+$("hue").addEventListener("input",e=>{setHSV(+e.target.value,hsv[1],hsv[2]);update();});
+
+/* ---------- settings, inks, saving ---------- */
+const KEY="pm-shade-mixer-v1";
+function save(){try{localStorage.setItem(KEY,JSON.stringify({inks,mode:$("mode").value,batch:$("batch").value,solv:$("solv").value}));}catch(e){}}
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s){if(s.inks&&s.inks.length===DEF.length)inks=s.inks;["mode","batch","solv"].forEach(k=>{if(s[k]!=null)$(k).value=s[k];});}}catch(e){}
+function changed(){save();showRecipe();}
+function drawInks(){
+  const box=$("inks");box.innerHTML='<div class="ink head"><span></span><span>Ink</span><span>Colour</span><span>Strength %</span></div>';
+  inks.forEach((k,i)=>{
+    const row=document.createElement("div");row.className="ink";
+    const mk=(type,label)=>{const x=document.createElement("input");x.type=type;x.id="ink"+type+i;x.setAttribute("aria-label",k.name+" "+label);return x;};
+    const on=mk("checkbox","in stock"),col=mk("color","colour"),st=mk("number","strength"),name=document.createElement("label");
+    on.checked=k.on;col.value=k.hex.toLowerCase();st.value=k.str;st.min=20;st.max=300;name.textContent=k.name;name.htmlFor=on.id;
+    on.onchange=()=>{k.on=on.checked;changed();};
+    col.oninput=()=>{k.hex=col.value.toUpperCase();changed();};
+    st.onchange=()=>{k.str=clamp(parseFloat(st.value)||100,20,300);st.value=k.str;changed();};
+    row.append(on,name,col,st);box.append(row);
+  });
+}
+["mode","batch","solv"].forEach(id=>$(id).addEventListener("input",changed));
+$("trial").onclick=()=>{$("batch").value=100;changed();};
+$("full").onclick=()=>{$("batch").value=1000;changed();};
+$("cmykOnly").onclick=()=>{inks.forEach((k,i)=>k.on=[0,3,5,8,9].includes(i));drawInks();changed();};
+$("reset").onclick=()=>{inks=fresh();drawInks();changed();};
+function copy(text,field){
+  const ok=()=>{$("copied").textContent="Copied";setTimeout(()=>$("copied").textContent="",2000);};
+  const no=()=>{if(field){field.select();$("err").textContent="Press and hold, or Ctrl+C, to copy the selected code.";}else $("copied").textContent="Copying is blocked here. Select the table to copy.";};
+  navigator.clipboard?navigator.clipboard.writeText(text).then(ok,no):no();
+}
+$("copyHex").onclick=e=>{const b=e.target;copy($("hex").value,$("hex"));b.textContent="Copied";setTimeout(()=>b.textContent="Copy",1500);};
+$("copy").onclick=()=>{if(!last)return;copy(["Shade "+last.hex+" | "+(last.mode==="clear"?"Transparent on foil":"Opaque")+" | "+last.batch+" mL"].concat(last.rows.map(x=>x.name+": "+x.pct+"% = "+x.ml+" mL"),"Estimate only. Confirm with a drawdown.").join("\n"));};
+
+drawInks();showCodes();showPicker();showRecipe();
+})();
+</script>
+</body></html>
